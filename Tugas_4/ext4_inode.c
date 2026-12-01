@@ -1,4 +1,3 @@
-#ifndef _GNU_SOURCE
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,11 +39,6 @@ int main(int argc, char *argv[]) {
     uint32_t target_inode = 0;
     if (sscanf(argv[2], "%u", &target_inode) != 1 || target_inode == 0) {
         fprintf(stderr, "[ERROR] Nomor inode tidak valid (harus angka >= 1).\n");
-        return 1;
-    }
-
-    if (target_inode == 0) {
-        fprintf(stderr, "[ERROR] Nomor inode harus >= 1.\n");
         return 1;
     }
 
@@ -192,7 +186,5 @@ int main(int argc, char *argv[]) {
 
     double elapsed_sec = (double)io_diff_ns(t_start, io_now_ns()) / 1e9;
     print_footer_banner("COMPLETED", elapsed_sec);
-    return 1;
+    return 0;
 }
-
-#endif // _GNU_SOURCE
