@@ -8,7 +8,7 @@ LIB_HDRS := iolib.h banner.h
 LIB_OBJS := $(LIB_SRCS:.c=.o)
 
 # Daftar binary program pengujian
-TARGETS  := workload durability_bench ext_inode
+TARGETS  := workload durability_bench ext4_inode
 
 .PHONY: all clean setup teardown run-env
 
@@ -23,6 +23,9 @@ workload: workload.c $(LIB_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 durability_bench: durability_bench.c $(LIB_OBJS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+
+ext4_inode: ext4_inode.c $(LIB_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
 
 # Helper untuk menjalankan skrip environment lab

@@ -1,4 +1,4 @@
-#define _GNU_SOURCE
+#ifndef _GNU_SOURCE
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -194,3 +194,5 @@ int main(int argc, char *argv[]) {
     print_footer_banner("COMPLETED", elapsed_sec);
     return 1;
 }
+
+#endif // _GNU_SOURCE
