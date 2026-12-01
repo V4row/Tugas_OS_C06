@@ -3,7 +3,7 @@ set -euo pipefail
 
 IMG_FILE="lab_disk.img"
 IMG_PATH="$(realpath -m "${IMG_FILE}")"
-MOUNT_POINT="/mnt/media_n"
+MOUNT_POINT="/mnt/media_b"
 
 if mountpoint -q "${MOUNT_POINT}" 2>/dev/null; then
     echo "[INFO] Meng-unmount ${MOUNT_POINT}..."
