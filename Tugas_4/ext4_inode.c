@@ -19,11 +19,9 @@ struct ext4_extent_header {
 struct ext4_extent {
     uint32_t blok_logis;
     uint16_t jumlah_blok;
-    uint16_t blok_awal;
-    uint32_t blok_akhir;
+    uint16_t start_high;
+    uint32_t start_low;
 };
-
-
 
 
 int main(int argc, char *argv[]) {
@@ -38,7 +36,7 @@ int main(int argc, char *argv[]) {
     const char *path_image = argv[1];
     uint32_t target_inode = 0;
     if (sscanf(argv[2], "%u", &target_inode) != 1 || target_inode == 0) {
-        fprintf(stderr, "[ERROR] Nomor inode tidak valid (harus angka >= 1).\n");
+        fprintf(stderr, "Nomor inode harus >= 1.\n");
         return 1;
     }
 
@@ -57,25 +55,26 @@ int main(int argc, char *argv[]) {
     print_section_banner("Baca Struktur Inode Mentah", 1, path_image);
 
     // Superblock
-    uint8_t sb[1024];
-    if (pread(fd, sb, sizeof(sb), 1024) != sizeof(sb)) {
+    uint8_t superblock[1024];
+    if (pread(fd, superblock, sizeof(superblock), 1024) != sizeof(superblock)) {
         perror("Gagal membaca Superblock");
         close(fd);
         return 1;
     }
 
-    uint16_t s_magic = *(uint16_t *)(sb + 0x38);
+    // memastikan filesystem
+    uint16_t s_magic = *(uint16_t *)(superblock + 0x38);
     if (s_magic != 0xEF53) {
-        fprintf(stderr, "[ERROR] Bukan filesystem ext4 (s_magic = 0x%04X, harus 0xEF53)\n", s_magic);
+        fprintf(stderr, "Bukan filesystem ext4 (s_magic = 0x%04X, harus 0xEF53)\n", s_magic);
         close(fd);
         return 1;
     }
 
-    uint32_t s_inodes_count     = *(uint32_t *)(sb + 0x00);
-    uint32_t s_log_block_size   = *(uint32_t *)(sb + 0x18);
-    uint32_t s_inodes_per_group = *(uint32_t *)(sb + 0x28);
-    uint16_t s_inode_size       = *(uint16_t *)(sb + 0x58);
-    uint16_t s_desc_size        = *(uint16_t *)(sb + 0xFE);
+    uint32_t s_inodes_count     = *(uint32_t *)(superblock + 0x00);
+    uint32_t s_log_block_size   = *(uint32_t *)(superblock + 0x18);
+    uint32_t s_inodes_per_group = *(uint32_t *)(superblock + 0x28);
+    uint16_t s_inode_size       = *(uint16_t *)(superblock + 0x58);
+    uint16_t s_desc_size        = *(uint16_t *)(superblock + 0xFE);
 
     if (s_desc_size == 0) {
         s_desc_size = 32;
@@ -86,7 +85,7 @@ int main(int argc, char *argv[]) {
     uint32_t block_size = 1024U << s_log_block_size;
 
     if (target_inode > s_inodes_count) {
-        fprintf(stderr, "[ERROR] Nomor inode %u melebihi batas (%u).\n", target_inode, s_inodes_count);
+        fprintf(stderr, "Nomor inode %u melebihi batas (%u).\n", target_inode, s_inodes_count);
         close(fd);
         return 1;
     }
@@ -153,30 +152,21 @@ int main(int argc, char *argv[]) {
 
     // extent tree atau direct pointer
     uint8_t *i_block = inode_buf + 0x28;
-    struct ext4_extent_header *eh = (struct ext4_extent_header *)i_block;
+    struct ext4_extent_header *extent_header = (struct ext4_extent_header *)i_block;
 
     printf("\n[4. Penunjuk Blok Data (i_block)]\n");
-    if (eh->eh_magic == 0xF30A) {
-        printf("  Tipe Pointer : EXTENT TREE (eh_magic = 0x%04X)\n", eh->eh_magic);
-        printf("  Jumlah Entri : %u (Depth: %u)\n", eh->eh_entries, eh->eh_depth);
-        if (eh->eh_depth == 0) {
+    if (extent_header->eh_magic == 0xF30A) {
+        printf("  Tipe Pointer : EXTENT TREE (eh_magic = 0x%04X)\n", extent_header->eh_magic);
+        printf("  Jumlah Entri : %u (Depth: %u)\n", extent_header->eh_entries, extent_header->eh_depth);
+        if (extent_header->eh_depth == 0) {
             struct ext4_extent *ext = (struct ext4_extent *)(i_block + sizeof(struct ext4_extent_header));
-            for (uint16_t i = 0; i < eh->eh_entries; i++) {
+            for (uint16_t i = 0; i < extent_header->eh_entries; i++) {
                 printf("  -> Extent[%u] : Logical Block %u -> Physical Block %u (Panjang: %u blok)\n",
-                       i, ext[i].blok_logis, ext[i].blok_akhir, ext[i].jumlah_blok);
+                       i, ext[i].blok_logis, ext[i].start_low, ext[i].jumlah_blok);
             }
         }
     } else {
-        printf("  Tipe Pointer : DIRECT POINTER (eh_magic = 0x%04X != 0xF30A)\n", eh->eh_magic);
-        uint32_t *direct = (uint32_t *)i_block;
-        for (int i = 0; i < 12; i++) {
-            if (direct[i] != 0) {
-                printf("  -> Direct[%d] : Physical Block %u\n", i, direct[i]);
-            }
-        }
-        if (direct[12] != 0) printf("  -> Single Indirect : Block %u\n", direct[12]);
-        if (direct[13] != 0) printf("  -> Double Indirect : Block %u\n", direct[13]);
-        if (direct[14] != 0) printf("  -> Triple Indirect : Block %u\n", direct[14]);
+        printf("  Tipe Pointer : DIRECT POINTER (eh_magic = 0x%04X != 0xF30A)\n", extent_header->eh_magic);
     }
 
     free(inode_buf);
