@@ -71,27 +71,37 @@ int io_read_meminfo(long *dirty_kb, long *writeback_kb) {
 
 // Auto-detect loop device yang sedang ter-mount di /mnt/ext4_lab atau loop device aktif pertama
 static void detect_loop_device(char *out_dev, size_t len) {
+    if (!out_dev || len == 0) return;
+
     FILE *fp = fopen("/proc/mounts", "r");
     if (fp) {
         char dev[128], mnt[256];
         while (fscanf(fp, "%127s %255s %*[^\n]\n", dev, mnt) == 2) {
-            if (strncmp(dev, "/dev/loop", 9) == 0 && strcmp(mnt, "/mnt/ext4_lab") == 0) {
-                snprintf(out_dev, len, "%s", dev + 5); // ambil "loopX"
-                fclose(fp);
-                return;
+            if (strncmp(dev, "/dev/loop", 9) == 0 &&
+                (strcmp(mnt, "/mnt/media_b") == 0 || strcmp(mnt, "/mnt/ext4_lab") == 0)) {
+                const char *name = dev + 5;
+                if (strlen(name) < len) {
+                    snprintf(out_dev, len, "%s", name);
+                    fclose(fp);
+                    return;
+                }
             }
         }
         rewind(fp);
         while (fscanf(fp, "%127s %255s %*[^\n]\n", dev, mnt) == 2) {
             if (strncmp(dev, "/dev/loop", 9) == 0) {
-                snprintf(out_dev, len, "%s", dev + 5);
-                fclose(fp);
-                return;
+                const char *name = dev + 5;
+                if (strlen(name) < len) {
+                    snprintf(out_dev, len, "%s", name);
+                    fclose(fp);
+                    return;
+                }
             }
         }
         fclose(fp);
     }
-    snprintf(out_dev, len, "loop0"); // fallback default
+
+    snprintf(out_dev, len, "loop0");
 }
 
 int io_read_block_stat(const char *loop_dev, unsigned long long *write_ios,
